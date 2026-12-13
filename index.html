@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ur.chillpartner · Meja ucp.</title>
+<meta name="description" content="ur.chillpartner: sentralisasi data, web profil, dan reservasi online untuk UMKM dan instansi di Kalimantan Selatan. Jelajahi mejanya.">
+<meta name="theme-color" content="#f6f1e7">
+<style>
+@font-face{font-family:Bric;src:url(fonts/bricolage.woff2) format('woff2');font-weight:200 800;font-display:swap}
+@font-face{font-family:Fig;src:url(fonts/figtree.woff2) format('woff2');font-weight:300 900;font-display:swap}
+@font-face{font-family:JBM;src:url(fonts/jbm-400.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:JBM;src:url(fonts/jbm-500.woff2) format('woff2');font-weight:500;font-display:swap}
+:root{
+  /* Layout idea: satu meja kafe 3D layar penuh; UI tipis mengambang, panel cerita terbuka di samping (desktop) atau dari bawah (HP). */
+  --bg:#f6f1e7;
+  --ink:#1b1a18;
+  --paper:#fbf7ef;
+  --cream:#1b1a18;
+  --mute:rgba(27,26,24,.6);
+  --line:rgba(27,26,24,.14);
+  --green:#2fbf71;
+  --amber:#f2a516;
+  --display:Bric,"Arial Black",system-ui,sans-serif;
+  --body:Fig,system-ui,sans-serif;
+  --mono:JBM,ui-monospace,Menlo,monospace;
+  --ease:cubic-bezier(.2,.8,.2,1);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--cream);font:400 16px/1.55 var(--body);overflow:hidden;-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--amber);outline-offset:3px;border-radius:8px}
+.mono{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#gl:active{cursor:grabbing}
+
+/* loader */
+#loader{position:fixed;inset:0;z-index:50;background:#f6f1e7;display:grid;place-items:center;padding:24px;transition:opacity .8s var(--ease),visibility .8s}
+#loader.gone{opacity:0;visibility:hidden}
+.term{width:min(560px,100%);font-family:var(--mono);font-size:14px;line-height:1.75;color:var(--cream)}
+.term .path{color:var(--green)}
+.term .pr{color:#b9760a}
+.term .ok{color:#16824a}
+.term .path{color:#16824a!important}
+#enter{margin-top:22px;display:flex;flex-wrap:wrap;gap:10px}
+#enter p{width:100%;margin:0 0 4px;font-family:var(--body);font-size:15px;color:var(--ink)}
+.go{font:600 15px/1 var(--body);padding:13px 18px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:var(--paper)}
+.go.alt{background:transparent;color:var(--ink)}
+.go:hover{transform:translateY(-2px)}
+.term b{color:var(--cream)}
+#termlog{min-height:11em;color:var(--mute)}
+.meter{display:flex;align-items:center;gap:12px;margin-top:14px}
+.track{flex:1;height:3px;background:rgba(27,26,24,.12);border-radius:2px;overflow:hidden}
+#bar{display:block;height:100%;width:0;background:#16824a;transition:width .25s linear}
+#pct{width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+.caret{display:inline-block;width:.6em;height:1.1em;background:var(--cream);vertical-align:-.2em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+
+/* top bar */
+.top{position:fixed;left:0;right:0;top:0;z-index:20;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:16px clamp(14px,3vw,28px);pointer-events:none;opacity:0;transition:opacity 1s var(--ease) .6s}
+body.in .top{opacity:1}
+.top>*{pointer-events:auto}
+.brand{display:flex;align-items:baseline;gap:2px;text-decoration:none;font:800 26px/1 var(--display);letter-spacing:-.04em}
+.brand i{width:.3em;height:.3em;background:var(--amber);display:inline-block;margin-left:2px}
+.brand small{font:500 11px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin-left:10px}
+.tools{display:flex;gap:8px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(251,247,239,.78);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);text-decoration:none;font-size:14px;transition:border-color .2s,background .2s}
+.chip:hover{border-color:rgba(27,26,24,.4)}
+.chip.dm{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:600}
+.chip.dm:hover{background:var(--green);border-color:var(--green);color:var(--ink)}
+.eq{display:inline-flex;gap:2px;align-items:flex-end;height:12px}
+.eq b{width:2px;height:4px;background:currentColor;border-radius:1px}
+#music[aria-pressed="true"] .eq b{animation:eq .9s ease-in-out infinite}
+#music[aria-pressed="true"] .eq b:nth-child(2){animation-delay:-.3s}#music[aria-pressed="true"] .eq b:nth-child(3){animation-delay:-.6s}
+@keyframes eq{50%{height:12px}}
+@media (max-width:640px){.brand small,#music span:last-child,.chip.lite span{display:none}.chip{padding:9px 12px}}
+
+/* menu */
+#menu{position:fixed;left:clamp(14px,3vw,28px);bottom:clamp(16px,3vw,28px);z-index:20;display:flex;flex-direction:column;gap:2px;font-family:var(--mono);font-size:13px;opacity:0;transition:opacity 1s var(--ease) .9s}
+body.in #menu{opacity:1}
+#menu .h{color:var(--mute);margin:0 0 8px;font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+#menu button{background:none;border:0;padding:4px 0;text-align:left;color:var(--mute);display:flex;gap:10px;transition:color .2s,transform .25s var(--ease)}
+#menu button b{color:#b9760a;font-weight:500}
+#menu button:hover,#menu button[aria-current="true"]{color:var(--cream);transform:translateX(4px)}
+#menu button[aria-current="true"] b{color:var(--green)}
+@media (max-width:760px){
+  #menu{left:0;right:0;bottom:0;flex-direction:row;gap:6px;overflow-x:auto;padding:12px 14px calc(12px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(246,241,231,.92) 40%);scrollbar-width:none}
+  #menu::-webkit-scrollbar{display:none}
+  #menu .h{display:none}
+  #menu button{flex:none;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:rgba(251,247,239,.85);color:var(--ink)}
+  #menu button:hover,#menu button[aria-current="true"]{transform:none;border-color:var(--green)}
+}
+body.reading #menu{opacity:.0;pointer-events:none}
+@media (min-width:761px){body.reading #menu{opacity:1;pointer-events:auto}}
+
+/* hint */
+#hint{position:fixed;left:50%;bottom:clamp(20px,4vw,34px);transform:translateX(-50%);z-index:15;font-family:var(--mono);font-size:12px;letter-spacing:.06em;color:var(--ink);background:rgba(251,247,239,.8);border:1px solid var(--line);border-radius:999px;padding:8px 14px;white-space:nowrap;opacity:0;transition:opacity 1s var(--ease) 1.6s;pointer-events:none}
+body.in #hint{opacity:1}
+body.reading #hint,body.touched #hint{opacity:0;transition-delay:0s}
+@media (max-width:760px){#hint{bottom:74px}#hint .long{display:none}}
+
+/* hotspots */
+#spots{position:fixed;inset:0;z-index:10;pointer-events:none;opacity:0;transition:opacity 1s var(--ease) 1.2s}
+body.in #spots{opacity:1}
+.spot{position:absolute;left:0;top:0;pointer-events:auto;display:flex;align-items:center;gap:7px;margin:-15px 0 0 -15px;padding:3px 12px 3px 3px;border-radius:999px;border:1px solid rgba(27,26,24,.16);background:rgba(251,247,239,.85);box-shadow:0 6px 18px -8px rgba(40,30,10,.35);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-size:13px;white-space:nowrap;transition:opacity .3s,background .2s,border-color .2s;will-change:transform}
+.spot .n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:var(--paper);font:500 12px/1 var(--mono);position:relative}
+.spot .n::after{content:"";position:absolute;inset:-4px;border-radius:50%;border:1.5px solid var(--green);opacity:0;animation:ping 2.4s var(--ease) infinite}
+@keyframes ping{0%{transform:scale(.8);opacity:.9}80%,100%{transform:scale(1.7);opacity:0}}
+.spot:hover,.spot.hot{background:var(--green);border-color:var(--green);color:var(--ink)}
+.spot.off{opacity:0;pointer-events:none}
+@media (max-width:760px){.spot .l{display:none}.spot{padding:3px}.spot .n{width:26px;height:26px}}
+
+/* panel */
+#panel{position:fixed;z-index:30;top:0;right:0;bottom:0;width:min(460px,42vw);background:rgba(251,247,239,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-left:1px solid var(--line);display:flex;flex-direction:column;transform:translateX(102%);transition:transform .55s var(--ease)}
+#panel.on{transform:none}
+.phead{display:flex;justify-content:space-between;align-items:center;padding:18px 22px 10px}
+.phead .mono{color:var(--mute)}
+#pclose{border:1px solid var(--line);background:none;border-radius:999px;padding:8px 14px;font-size:14px}
+#pclose:hover{border-color:var(--cream)}
+#pbody{overflow-y:auto;padding:6px 22px 34px;flex:1;overscroll-behavior:contain;scrollbar-width:thin}
+@media (max-width:760px),(orientation:portrait) and (max-width:1000px){
+  #panel{top:auto;left:0;width:auto;height:min(64vh,640px);border-left:0;border-top:1px solid var(--line);border-radius:22px 22px 0 0;transform:translateY(102%)}
+  .phead::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:rgba(27,26,24,.2)}
+}
+#pbody h2{font:800 clamp(34px,3.6vw,46px)/1 var(--display);letter-spacing:-.04em;margin:6px 0 14px;text-wrap:balance}
+#pbody h3{font:700 22px/1.15 var(--display);letter-spacing:-.02em;margin:0 0 6px}
+#pbody p{margin:0 0 12px;color:rgba(27,26,24,.82);max-width:60ch}
+.lede{font-size:17px}
+.tag{display:inline-flex;align-items:center;gap:8px;color:var(--mute);margin:0 0 10px}
+.tag i{width:7px;height:7px;border-radius:50%;background:var(--green)}
+.tag.demo i{background:var(--amber)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:11px 16px;border-radius:999px;border:1px solid var(--ink);background:var(--ink);color:var(--paper);text-decoration:none;font-weight:600;font-size:14.5px;transition:transform .2s var(--ease),background .2s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:var(--cream);border-color:var(--line)}
+.btn.ghost:hover{border-color:var(--cream)}
+.btn.green{background:var(--green);border-color:var(--green);color:var(--ink)}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+
+.svc{display:grid;gap:10px;margin-top:18px}
+.sv{border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;background:#fff}
+.sv.main{border-color:rgba(47,191,113,.55);background:rgba(47,191,113,.08)}
+.sv .row{display:flex;flex-wrap:wrap;gap:2px 10px;justify-content:space-between;color:var(--mute);margin-bottom:10px}
+.sv.main .row b{color:#16824a;font-weight:500}
+.sv dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px}
+.sv dt{color:var(--mute)}.sv dd{margin:0}
+
+.proj{border:1px solid var(--line);border-radius:18px;padding:12px;margin:12px 0;transition:border-color .25s,background .25s}
+.proj.on{border-color:rgba(47,191,113,.6);background:rgba(47,191,113,.06)}
+.proj .pick{display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;padding:0;text-align:left}
+.proj .pick span{display:block}
+.proj .pick .mono{color:var(--mute);font-size:11px;margin-top:3px}
+.proj .more{display:none;padding-top:12px}
+.proj.on .more{display:block}
+.proj .ft{color:var(--mute);font-size:11px;line-height:1.9}
+.screenhint{display:flex;gap:8px;align-items:center;color:#16824a;margin:4px 0 6px}
+
+.flow{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0}
+.flow span{padding:6px 12px;border-radius:999px;border:1px solid rgba(47,191,113,.6);color:#16824a;font:500 13px/1 var(--mono)}
+.case-vid{width:100%;max-width:240px;border-radius:18px;border:1px solid var(--line);display:block;margin:16px 0;aspect-ratio:9/16;object-fit:cover;background:#111}
+.note{font-size:13px;color:var(--mute)}
+
+.big{font:800 clamp(88px,10vw,128px)/.82 var(--display);letter-spacing:-.06em;margin:8px 0 12px}
+.big sup{font-size:.4em;color:var(--amber);vertical-align:top;position:relative;top:.1em}
+.names{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 18px;padding:0;list-style:none}
+.names li{font-size:13px;padding:5px 10px;border-radius:8px;background:rgba(27,26,24,.06);color:rgba(27,26,24,.82)}
+.strip{display:flex;gap:10px;overflow-x:auto;padding:4px 0 12px;scroll-snap-type:x mandatory}
+.strip figure{margin:0;flex:0 0 72%;scroll-snap-align:start;border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#d7d6d3}
+.strip img{width:100%;display:block;aspect-ratio:1000/808;object-fit:cover}
+.strip figcaption{padding:8px 10px;font-size:11px;background:#fff;color:var(--mute)}
+
+.steps{list-style:none;margin:18px 0 0;padding:0;counter-reset:s}
+.steps li{display:grid;grid-template-columns:44px 1fr;gap:4px 14px;padding:14px 0;border-top:1px solid var(--line)}
+.steps li::before{counter-increment:s;content:"0" counter(s);grid-row:span 2;width:40px;height:40px;border-radius:50%;border:1.5px solid var(--green);display:grid;place-items:center;font:500 13px/1 var(--mono);color:#16824a}
+.steps h3{margin:6px 0 2px!important}
+.steps p{margin:0!important;font-size:15px}
+
+.sibs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.thumb,.svreel,.sibreel{position:relative;display:block;overflow:hidden;background:#1b1a18;flex:none}
+.thumb{width:66px;aspect-ratio:9/16;border-radius:10px;border:1px solid var(--line)}
+.thumb img,.thumb video,.svreel img,.svreel video,.sibreel img,.sibreel video{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover;border:0!important;border-radius:0!important;aspect-ratio:auto!important}
+[data-reel] video{opacity:0;transition:opacity .35s}
+[data-reel].live video{opacity:1}
+[data-reel] .play{position:absolute;right:6px;bottom:6px;width:22px;height:22px;border-radius:50%;background:rgba(251,247,239,.9);color:var(--ink);font-size:9px;display:grid;place-items:center;transition:opacity .25s}
+[data-reel].live .play{opacity:0}
+.sv{display:grid;grid-template-columns:1fr 96px;gap:14px;align-items:start}
+.svreel{width:96px;aspect-ratio:9/16;border-radius:12px}
+.sib{display:flex;gap:12px;align-items:center;text-decoration:none;border:1px solid var(--line);border-radius:16px;padding:10px;background:#fff;flex:1 1 220px;transition:border-color .2s}
+.sib:hover{border-color:var(--ink)}
+.sib b{display:block;font-family:var(--display);font-size:17px}
+.sibreel{width:54px;aspect-ratio:9/16;border-radius:10px}
+.proj .pick{align-items:center}
+
+.game{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:#fff;margin:14px 0}
+.game img{width:100%;aspect-ratio:16/10;object-fit:cover;display:block;background:#222}
+.game .gi{padding:14px 16px 16px}
+.game .ft{color:var(--mute);font-size:11px;margin:6px 0 12px!important}
+#game{position:fixed;inset:0;z-index:70;background:#0b0a09;display:flex;flex-direction:column}
+#game .gbar{display:flex;align-items:center;gap:12px;padding:8px 10px;background:#141416;color:#f3ecdf}
+#game .gbar button{background:#f3ecdf;color:#141416;border:0;border-radius:999px;padding:8px 14px;font-weight:600;font-size:14px}
+#game .gbar button:hover{background:var(--green)}
+#game .gbar span{color:rgba(243,236,223,.7)}
+#gameframe{flex:1;width:100%;border:0;display:block;background:#000}
+body.playing .top,body.playing #menu,body.playing #spots,body.playing #hint{visibility:hidden}
+.credits{margin-top:26px;padding-top:16px;border-top:1px solid var(--line);font-size:12.5px;color:var(--mute)}
+.credits summary{cursor:pointer;font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.credits ul{padding-left:18px;margin:10px 0 0}
+.credits li{margin:3px 0}
+
+#toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-10px);z-index:40;background:var(--ink);color:var(--paper);padding:9px 16px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:opacity .3s,transform .3s var(--ease)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#nogl{position:fixed;inset:0;display:grid;place-items:center;padding:24px;text-align:center;z-index:60;background:var(--bg)}
+#nogl p{max-width:40ch;color:var(--mute)}
+body.chill #gl{filter:saturate(1.12) sepia(.12)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}}
+</style>
+<link rel="stylesheet" href="enhance.css">
+</head>
+<body>
+<canvas id="gl" aria-label="Meja kafe pantai 3D ur.chillpartner. Geser untuk melihat sekeliling, ketuk benda untuk membuka bagian."></canvas>
+
+<div id="loader" role="status" aria-live="polite">
+  <div class="term">
+    <div><span class="path">C:\UCP&gt;</span> buka meja.exe</div>
+    <div id="termlog"></div>
+    <div class="meter"><span class="track"><span id="bar"></span></span><span id="pct">0%</span></div>
+    <div style="margin-top:10px"><span class="path">C:\UCP&gt;</span> <span class="caret"></span></div>
+    <p class="ucp-loader-lite"><a href="lite.html">Buka versi ringan (Lite) ↗</a></p><p id="ucp-slow" hidden>Meja masih dimuat. Kamu bisa langsung membuka versi Lite.</p><div id="enter" hidden>
+      <p>Mejanya siap. Masuk dengan suara ombak dan bossa nova?</p>
+      <button class="go" id="enter-sound" type="button">Masuk dengan suara</button>
+      <button class="go alt" id="enter-quiet" type="button">Masuk tanpa suara</button>
+    </div>
+  </div>
+</div>
+
+<div id="nogl" hidden>
+  <div>
+    <h1 style="font:800 40px/1 var(--display);letter-spacing:-.04em;margin:0 0 12px">Meja 3D tidak bisa dibuka di perangkat ini.</h1>
+    <p>Browser kamu belum mendukung WebGL. Isinya sama persis di versi ringan.</p>
+    <p style="margin-top:18px"><a class="btn" href="lite.html">Buka versi Lite</a></p>
+  </div>
+</div>
+
+<header class="top">
+  <a class="brand" href="#" aria-label="ur.chillpartner">ucp<i aria-hidden="true"></i><small>ur.chillpartner</small></a>
+  <div class="tools">
+    <button class="chip" id="music" type="button" aria-pressed="false"><span class="eq" aria-hidden="true"><b></b><b></b><b></b></span><span>Suara mati</span></button>
+    <a class="chip lite" href="lite.html" aria-label="Buka versi Lite tanpa 3D"><span>Versi</span> Lite</a>
+    <a class="chip dm" href="#kontak" data-open="kontak">DM ↗</a>
+  </div>
+</header>
+
+<nav id="menu" aria-label="Bagian">
+  <p class="h">C:\UCP\MEJA</p>
+  <button type="button" data-key="layanan" aria-current="false"><b>[1]</b> Layanan</button>
+  <button type="button" data-key="karya" aria-current="false"><b>[2]</b> Karya</button>
+  <button type="button" data-key="database" aria-current="false"><b>[3]</b> Studi kasus</button>
+  <button type="button" data-key="tentang" aria-current="false"><b>[4]</b> Rekam jejak</button>
+  <button type="button" data-key="cara" aria-current="false"><b>[5]</b> Cara kerja</button>
+  <button type="button" data-key="kontak" aria-current="false"><b>[6]</b> Kontak</button>
+  <button type="button" data-key="arcade" aria-current="false"><b>[7]</b> Arcade</button>
+</nav>
+
+<div class="ucp-welcome" aria-label="Selamat datang" hidden><button type="button" class="ucp-welcome-close" aria-label="Tutup sapaan">×</button><p class="mono">Aplikasi &amp; web · Kalimantan Selatan</p><h2>Partner santai buat ide digitalmu.</h2><p>Aku membantu usaha dan instansi merapikan data, reservasi, dan web.</p><div class="ucp-actions"><button type="button" class="btn" data-open="karya">Lihat karya</button><button type="button" class="ucp-secondary" data-open="kontak">Ngobrol dulu</button></div></div><div class="ucp-scene-tools" hidden><button type="button" id="ucp-home">Posisi awal</button><button type="button" id="ucp-motion" aria-pressed="false">Jeda gerak</button><button type="button" id="ucp-help" aria-expanded="false">Petunjuk</button></div><p class="ucp-helptext" hidden>Geser meja, pilih hotspot bernomor atau menu. Tekan Esc untuk menutup panel.</p><div id="spots" aria-hidden="false"></div>
+<p id="hint"><span class="long">Geser untuk melihat sekeliling · </span>ketuk benda untuk membuka</p>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<aside id="panel" hidden role="dialog" aria-modal="false" aria-labelledby="ptitle">
+  <div class="phead"><span class="mono" id="ptitle">C:\UCP\MEJA</span><button id="pclose" type="button">Tutup ✕</button></div>
+  <div id="pbody"></div>
+</aside>
+
+<div id="game" hidden role="dialog" aria-modal="true" aria-labelledby="gametitle">
+  <div class="gbar"><button type="button" id="gameclose">← Kembali ke meja</button><span id="gametitle" class="mono"></span></div>
+  <iframe id="gameframe" title="Game" allow="autoplay; fullscreen; gamepad" src="about:blank"></iframe>
+</div>
+
+<!-- ===== isi panel ===== -->
+<template id="t-layanan">
+  <p class="mono tag"><i></i>Kartu menu · Layanan</p>
+  <h2>Menu hari ini.</h2>
+  <p class="lede">Biasanya kita mulai dari satu bagian yang paling menyita waktu. Bagian lain menyusul setelah yang pertama benar-benar dipakai.</p>
+  <div class="svc">
+    <article class="sv main" data-reel-host>
+      <div class="sv-txt">
+        <div class="row mono"><b>01 · Andalan</b><span>Perusahaan &amp; instansi</span></div>
+        <h3>Sentralisasi data &amp; dashboard</h3>
+        <p>Data yang tersebar di banyak file Excel, grup chat, dan foto nota disatukan. Tim mengisi dari satu form, grafik ikut terbarui, laporan tinggal diunduh.</p>
+        <dl><dt>Cocok</dt><dd>Data produksi, barang masuk-keluar, program lapangan</dd><dt>Contoh</dt><dd>Community Development Database</dd></dl>
+      </div>
+      <span class="svreel" data-reel><img src="reel/data.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/data.mp4"></video><span class="play" aria-hidden="true">▶</span></span>
+    </article>
+    <article class="sv" data-reel-host>
+      <div class="sv-txt">
+        <div class="row mono"><span>02</span><span>Asosiasi &amp; komunitas</span></div>
+        <h3>Web profil &amp; portal anggota</h3>
+        <p>Situs resmi yang isinya kamu perbarui sendiri: berita, agenda, keanggotaan, galeri. Bisa dilengkapi login anggota untuk pengumuman dan sertifikat.</p>
+        <dl><dt>Cocok</dt><dd>Asosiasi, komunitas, instansi</dd><dt>Contoh</dt><dd>PERHAPI Kalsel, portal komunitas mahasiswa</dd></dl>
+      </div>
+      <span class="svreel" data-reel><img src="reel/portal.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/portal.mp4"></video><span class="play" aria-hidden="true">▶</span></span>
+    </article>
+    <article class="sv" data-reel-host>
+      <div class="sv-txt">
+        <div class="row mono"><span>03</span><span>UMKM</span></div>
+        <h3>Reservasi &amp; pesan online</h3>
+        <p>Pelanggan memilih jadwal, kamar, atau menu sendiri, lalu membayar lewat QRIS, transfer, atau tunai. Slot langsung terkunci, kamu tinggal mengonfirmasi.</p>
+        <dl><dt>Cocok</dt><dd>Jasa, penginapan, klinik, kafe</dd><dt>Contoh</dt><dd>La Rose, Arjuna, Your Coffee Shop</dd></dl>
+      </div>
+      <span class="svreel" data-reel><img src="reel/larose.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/larose.mp4"></video><span class="play" aria-hidden="true">▶</span></span>
+    </article>
+  </div>
+  <div class="acts"><a class="btn green" href="https://instagram.com/ur.chillpartner" target="_blank" rel="noopener">Pesan lewat DM ↗</a></div>
+  <p class="note">Harga mengikuti kebutuhan. Ceritakan dulu cara kerjamu sekarang.</p>
+</template>
+
+<template id="t-karya">
+  <p class="mono tag"><i></i>Laptop · Karya</p>
+  <h2>Karya &amp; demo pilihan.</h2>
+  <p class="mono screenhint">● Pilih proyek untuk mengganti layar laptop</p><div class="ucp-filter"><label>Cari karya<input type="search" class="ucp-search" placeholder="Nama, layanan, kebutuhan"></label><div class="ucp-actions" role="group" aria-label="Filter status karya"><button type="button" data-filter="all" aria-pressed="true">Semua</button><button type="button" data-filter="klien" aria-pressed="false">Klien</button><button type="button" data-filter="demo" aria-pressed="false">Demo</button></div><p class="ucp-count" role="status" aria-live="polite"></p><button class="ucp-reset ucp-secondary" type="button" hidden>Reset pencarian</button></div>
+  <div class="proj" data-p="larose" data-reel-host>
+    <button class="pick" type="button"><span class="thumb" data-reel><img src="reel/larose.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/larose.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>Reservasi kost &amp; penginapan</b><span class="mono">Klien · La Rose</span></span></button>
+    <div class="more">
+      <p>Tamu memilih kamar dan tanggal, mengisi data sesuai KTP, lalu membayar DP atau lunas. Kamar ditahan sampai admin mengonfirmasi pembayaran. Pemilik memantau kalender kamar, buku kas, dan tingkat hunian dari HP.</p>
+      <p class="mono ft">Harian &amp; bulanan · DP &amp; pelunasan · Kalender kamar · Buku kas</p>
+      <div class="acts"><a class="btn" href="https://instagram.com/ur.chillpartner" target="_blank" rel="noopener">Minta demo lewat DM ↗</a></div>
+    </div>
+  </div>
+  <div class="proj" data-p="arjuna" data-reel-host>
+    <button class="pick" type="button"><span class="thumb" data-reel><img src="reel/arjuna.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/arjuna.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>Reservasi sport massage</b><span class="mono">Klien · Arjuna Sport Massage</span></span></button>
+    <div class="more">
+      <p>Pasien melihat jam yang masih kosong, menulis keluhan, lalu membayar DP lewat QRIS. Jadwal langsung terkunci. Terapis mendapat daftar sesi harian dan pengingat WhatsApp, termasuk jeda perjalanan untuk kunjungan ke rumah.</p>
+      <p class="mono ft">Studio &amp; home visit · Riwayat cedera · DP atau tunai · Laporan keuangan</p>
+      <div class="acts"><a class="btn" href="https://arjunasportmassagebjb.com/" target="_blank" rel="noopener">Buka situs klien ↗</a><a class="btn ghost" href="https://ur-chillguy.github.io/sport-massage/" target="_blank" rel="noopener">Coba demo ↗</a></div>
+    </div>
+  </div>
+  <div class="proj" data-p="raga" data-reel-host>
+    <button class="pick" type="button"><span class="thumb" data-reel><img src="reel/raga.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/raga.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>Booking klinik pijat &amp; refleksi</b><span class="mono">Demo · untuk klinik refleksi</span></span></button>
+    <div class="more">
+      <p>Tamu memesan sendiri kapan saja. Paket voucher dan stiker member terhitung otomatis, jadi kasir tidak perlu mencatat manual. Admin melihat jadwal terapis, jam ramai, dan laporan dalam satu tampilan.</p>
+      <p class="mono ft">Voucher &amp; member · Homecare · Jadwal terapis · Laporan</p>
+      <div class="acts"><a class="btn" href="https://ur-chillguy.github.io/raga-therapy-demo/" target="_blank" rel="noopener">Coba demo ↗</a></div>
+    </div>
+  </div>
+  <div class="proj" data-p="perhapi" data-reel-host>
+    <button class="pick" type="button"><span class="thumb" data-reel><img src="v/perhapi.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="v/perhapi.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>Web profil asosiasi profesi</b><span class="mono">Klien · PERHAPI Kalsel</span></span></button>
+    <div class="more">
+      <p>Profil organisasi, struktur pengurus, berita, agenda, dan pendaftaran anggota. Pengurus memperbarui isinya sendiri lewat panel admin.</p>
+      <p class="mono ft">Berita &amp; agenda · Struktur pengurus · Form keanggotaan · Panel admin</p>
+      <div class="acts"><a class="btn" href="https://perhapikalsel.com/" target="_blank" rel="noopener">Buka situs klien ↗</a></div>
+    </div>
+  </div>
+  <div class="proj" data-p="portal" data-reel-host>
+    <button class="pick" type="button"><span class="thumb" data-reel><img src="reel/portal.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/portal.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>Portal komunitas mahasiswa</b><span class="mono">Klien · portal anggota</span></span></button>
+    <div class="more">
+      <p>Pengumuman, izin, sertifikat ber-QR, dan materi dikumpulkan di satu portal. Anggota juga punya kota piksel untuk dijelajahi, tempat bekerja, dan ruangan yang bisa ditata sendiri.</p>
+      <p class="mono ft">Pengumuman · Izin · Sertifikat QR · Dunia piksel</p>
+      <div class="acts"><a class="btn" href="https://instagram.com/ur.chillpartner" target="_blank" rel="noopener">Tanya lewat DM ↗</a></div>
+    </div>
+  </div>
+  <div class="proj" data-p="coffee" data-reel-host>
+    <button class="pick" type="button"><span class="thumb" data-reel><img src="reel/coffee.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/coffee.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>Pesan kopi online + kasir</b><span class="mono">Demo · untuk kedai kopi</span></span></button>
+    <div class="more">
+      <p>Pembeli memilih kedai, memesan, dan membayar QRIS dari HP. Pesanan masuk ke antrean bar, sementara kasir tetap mencatat pembeli yang datang langsung. Stok per kedai dan kas ikut tercatat.</p>
+      <p class="mono ft">Multi kedai · Antrean &amp; perkiraan siap · Stok · QRIS</p>
+      <div class="acts"><a class="btn" href="https://ur-chillguy.github.io/your-coffee-shop/" target="_blank" rel="noopener">Coba demo ↗</a></div>
+    </div>
+  </div>
+</template>
+
+<template id="t-database">
+  <p class="mono tag"><i></i>HP di meja · Studi kasus internal</p>
+  <h2>Satu data, satu layar.</h2>
+  <p class="lede">Dibangun untuk tim community development sebuah perusahaan tambang di Kalimantan Selatan. Kegiatan di desa binaan, penerima manfaat, sampai laporan ke regulator kini diisi dan dibaca dari satu tempat.</p>
+  <p>Sistemnya berjalan di server perusahaan. Polanya sama untuk data produksi, gudang, atau penjualan. Video ini memakai contoh umum.</p>
+  <p class="flow"><span>Catat</span><span>Pantau</span><span>Laporkan</span><span>Bagikan</span></p>
+  <video controls class="case-vid" src="reel/data.mp4" poster="reel/data.jpg" muted loop playsinline aria-label="Video Satu Data, Satu Layar"></video>
+  <p class="note">Angka di video hanya contoh.</p>
+  <div class="acts"><a class="btn green" href="https://instagram.com/ur.chillpartner" target="_blank" rel="noopener">Butuh yang serupa? DM ↗</a></div>
+</template>
+
+<template id="t-tentang">
+  <p class="mono tag"><i></i>Cangkir kopi · Rekam jejak</p>
+  <div class="big"><span class="count">100</span><sup>+</sup></div>
+  <h2 style="font-size:32px">100+ klien sejak era desain cetak.</h2>
+  <p>Sebelum ur.chillpartner, aku mengerjakan desain cetak, branding, dan web untuk usaha dan instansi di Kalimantan lewat Syifa Project (2014–2019). Beberapa nama yang pernah bekerja sama:</p>
+  <ul class="names">
+    <li>Dinas Pertanian TPH Prov. Kalsel</li><li>Akademi Kebidanan Martapura</li><li>PRO Sarana Cipta</li><li>GoLab.id</li><li>Global CCTV</li><li>Banua Kita</li><li>CV Citra Mandouw</li><li>CV Alam Sampit</li><li>CV Eriza Hita Atrakta</li><li>Albarra Motor</li><li>NAJD ATLO</li><li>Dejavu Konveksi</li><li>Taekwondo Garuda Mentaya</li><li>Toko Andhika ATK</li>
+  </ul>
+</template>
+
+<template id="t-cara">
+  <p class="mono tag"><i></i>Buku catatan · Cara kerja</p>
+  <h2>Dari obrolan ke sistem yang jalan.</h2>
+  <p class="lede">Kamu tidak perlu paham teknisnya. Cukup cerita cara kerjamu sekarang.</p>
+  <ol class="steps">
+    <li><h3>Ngobrol</h3><p>Ceritakan alur kerjamu sekarang dan bagian mana yang paling bikin repot.</p></li>
+    <li><h3>Prototipe</h3><p>Aku buatkan demo yang bisa diklik, supaya kamu bisa mencoba sebelum memutuskan.</p></li>
+    <li><h3>Pilot</h3><p>Sistem dipakai sungguhan beberapa minggu, lalu diperbaiki dari catatan lapangan.</p></li>
+    <li><h3>Jalan</h3><p>Serah terima, panduan singkat untuk admin, dan aku tetap bisa dihubungi.</p></li>
+  </ol>
+</template>
+
+<template id="t-arcade">
+  <p class="mono tag"><i></i>Konsol di meja · Arcade</p>
+  <h2>Istirahat dulu, main yuk.</h2>
+  <p class="lede">Tiga game buatanku, bisa langsung dimainkan di sini. Skor tersimpan di perangkatmu.</p>
+  <article class="game">
+    <img src="games/shots/hauling.jpg" alt="Tangkapan layar Hauling Run 3D" loading="lazy">
+    <div class="gi">
+      <h3>Hauling Run 3D</h3>
+      <p>Lari di jalur tambang, hindari truk dan ban raksasa, kumpulkan bibit pohon. Pakai APD lengkap supaya kebal sebentar.</p>
+      <p class="mono ft">Geser layar · panah/WASD · controller</p>
+      <button class="btn green" type="button" data-game="hauling" data-title="Hauling Run 3D">▶ Main sekarang</button>
+    </div>
+  </article>
+  <article class="game">
+    <img src="games/shots/ular.jpg" alt="Tangkapan layar Ular Tangga Arena" loading="lazy">
+    <div class="gi">
+      <h3>Ular Tangga Arena</h3>
+      <p>Ular tangga dengan item, jebakan, dan roket. Lawan 3 sampai 7 bot, cuma satu yang juara.</p>
+      <p class="mono ft">Usap dadu · ketuk item</p>
+      <button class="btn green" type="button" data-game="ular" data-title="Ular Tangga Arena">▶ Main sekarang</button>
+    </div>
+  </article>
+  <article class="game">
+    <img src="games/shots/dance.jpg" alt="Tangkapan layar Dance Battle" loading="lazy">
+    <div class="gi">
+      <h3>Dance Battle</h3>
+      <p>Game ritme ala Audition: tekan panah sesuai urutan, lalu ketuk tepat di ketukan keempat. Tiga lagu, dari santai sampai ngebut.</p>
+      <p class="mono ft">Panah + Spasi · tombol layar di HP</p>
+      <button class="btn green" type="button" data-game="dance" data-title="Dance Battle">▶ Main sekarang</button>
+    </div>
+  </article>
+  <p class="note">Mau game seperti ini untuk acara atau pameranmu? <a href="https://instagram.com/ur.chillpartner" target="_blank" rel="noopener">DM @ur.chillpartner</a>.</p>
+  <p class="note"><a href="games/kredit.html" target="_blank" rel="noopener">Kredit aset game</a></p>
+</template>
+
+<template id="t-kontak">
+  <p class="mono tag"><i></i>Papan gantung · Kontak</p>
+  <h2>Open for projects.</h2>
+  <p class="lede">Punya ide yang masih di kepala? Kirim DM, ceritakan santai. Kita cari bentuk paling sederhana yang sudah bisa dipakai.</p>
+  <div class="acts"><a class="btn green" href="https://instagram.com/ur.chillpartner" target="_blank" rel="noopener">DM @ur.chillpartner ↗</a></div><form class="ucp-brief"><h3>Siapkan brief singkat</h3><p>Isi yang kamu tahu. Ringkasan ini bisa kamu salin dan kirim sendiri melalui Instagram.</p><label>Jenis kebutuhan<select name="kind"><option value="">Pilih kebutuhan</option><option>Sentralisasi data &amp; dashboard</option><option>Web profil &amp; portal anggota</option><option>Reservasi &amp; pesan online</option><option>Lainnya / masih eksplorasi</option></select></label><label>Proses sekarang<textarea name="current" rows="2" placeholder="Misalnya, masih pakai Excel dan chat"></textarea></label><label>Bagian yang ingin dirapikan<textarea name="goal" rows="3" placeholder="Misalnya, rekap laporan dan jadwal"></textarea></label><label>Referensi karya (opsional)<input name="reference" readonly placeholder="Pilih dari kartu karya"></label><div class="ucp-actions"><button type="submit" class="btn">Salin ringkasan</button><button type="reset" class="ucp-secondary">Hapus draf</button><a class="ucp-secondary" href="https://instagram.com/ur.chillpartner" target="_blank" rel="noopener">Buka Instagram ↗</a></div><p class="ucp-status" role="status" aria-live="polite"></p><textarea class="ucp-output" aria-label="Ringkasan brief untuk disalin" readonly rows="5" hidden></textarea></form><div class="ucp-faq"><h3>Yang sering ditanyakan</h3><details><summary>Perlu menyiapkan apa?</summary><p>Ceritakan alur kerja sekarang, bagian yang paling menyita waktu, dan siapa yang akan memakai sistemnya. Contoh file atau tampilan yang dipakai sekarang juga membantu.</p></details><details><summary>Berapa biayanya?</summary><p>Biaya menyesuaikan ruang lingkup dan kebutuhan. Kita bahas dulu sebelum menentukan penawaran.</p></details><details><summary>Harus paham teknis?</summary><p>Tidak. Ceritakan kebutuhan dengan bahasa sehari-hari; kita cari alur yang mudah dipakai.</p></details></div>
+  <p class="mono" style="color:var(--mute);margin-top:24px">Produk lain</p>
+  <div class="sibs">
+    <a class="sib" href="https://ur-chillguy.github.io/ur-financialguy/" target="_blank" rel="noopener" data-reel-host><span class="sibreel" data-reel><img src="reel/financialguy.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/financialguy.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>ur.financialguy</b><span class="note">Catat uang masuk-keluar dan rencana tabungan di HP.</span></span></a>
+    <a class="sib" href="https://ur-chillguy.github.io/ur-coachguy/" target="_blank" rel="noopener" data-reel-host><span class="sibreel" data-reel><img src="reel/coachguy.jpg" alt="" loading="lazy"><video muted loop playsinline preload="none" data-src="reel/coachguy.mp4"></video><span class="play" aria-hidden="true">▶</span></span><span><b>ur.coachguy</b><span class="note">Jadwal latihan lari, sepeda, dan renang yang menyesuaikan hasilmu.</span></span></a>
+  </div>
+  <p class="note" style="margin-top:22px">Rahasia meja: ketuk speaker untuk bossa nova dan ombak, ketuk kacamata untuk sore keemasan.</p>
+  <p class="note">Dibuat oleh <a href="https://instagram.com/ur.chillguy" target="_blank" rel="noopener">ur.chillguy</a>.</p>
+  <details class="credits">
+    <summary>Kredit aset 3D</summary>
+    <ul>
+      <li>Teacup: Poly Haven &amp; Eric Chadwick, CC0</li>
+      <li>Vas bunga kaca: Eric Chadwick &amp; Rico Cilliers, CC0</li>
+      <li>BoomBox: Microsoft, CC0</li>
+      <li>Tanaman pot: Rico Cilliers (CC0), material oleh Eric Chadwick (CC BY 4.0)</li>
+      <li>Kursi velvet Sheen Chair: Eric Chadwick, CC0</li>
+      <li>Kacamata Sunglasses Khronos: Eric Chadwick, CC BY 4.0</li>
+      <li>HDRI Blouberg Sunrise 2: Poly Haven, CC0</li>
+      <li>Tekstur air: contoh three.js (MIT). Langit: three.js Sky. Musik dan ombak dibuat langsung di browser.</li>
+      <li>Model diambil dari Khronos glTF-Sample-Assets. Renderer three.js (MIT).</li>
+      <li>Sprite karakter di game Arcade: Liberated Pixel Cup, CC-BY-SA/GPL. <a href="games/kredit.html" target="_blank" rel="noopener">Daftar lengkap</a></li>
+    </ul>
+  </details>
+</template>
+
+<script type="module" src="app.js"></script>
+<script src="enhance.js" defer></script>
+</body>
+</html>
