@@ -233,35 +233,46 @@ function boot() {
     return { bulbMat, halo };
   })();
 
-  /* awan malam: tekstur prosedural dengan tepi tegas + sisi terkena cahaya bulan */
-  const nightClouds = (() => {
-    const W = 1024, H = 420;
-    const rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
-    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
-      const a = rnd(xi, yi), b = rnd(xi + 1, yi), c = rnd(xi, yi + 1), d = rnd(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
-    const fbm = (x, y) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 6; o++) { s += a * vn(x * f + o * 17.3, y * f + o * 5.1); a *= 0.5; f *= 2.03; } return s; };
-    const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d"), img = g.createImageData(W, H);
-    const dark = [13, 18, 40], lite = [152, 168, 214];
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const nx = x / W, ny = y / H, ex = (nx - 0.5) / 0.48, ey = (ny - 0.56) / 0.34;
-      const env = Math.max(0, 1 - (ex * ex + ey * ey)), sx = 3.4, sy = 8.5;
-      const d = fbm(nx * sx, ny * sy) * 0.55 + fbm(nx * sx * 2.7 + 9, ny * sy * 2.2) * 0.45;
-      const dens = d * Math.pow(env, 0.65) * 1.5;
-      const al = ss(0.36, 0.47, dens);
-      const dl = fbm((nx + 0.010) * sx, (ny - 0.028) * sy) * 0.55 + fbm((nx + 0.010) * sx * 2.7 + 9, (ny - 0.028) * sy * 2.2) * 0.45;
-      let lit = Math.min(1, Math.max(0, 0.17 + (d - dl) * 15)); lit = lit * lit * (3 - 2 * lit);
-      lit = Math.min(1, lit * 0.85 + (1 - ss(0.4, 0.6, dens)) * 0.22);   // tepi menyala tipis (silver lining)
-      const i = (y * W + x) * 4;
-      img.data[i] = dark[0] + (lite[0] - dark[0]) * lit; img.data[i + 1] = dark[1] + (lite[1] - dark[1]) * lit; img.data[i + 2] = dark[2] + (lite[2] - dark[2]) * lit; img.data[i + 3] = al * 255;
-    }
-    g.putImageData(img, 0, 0);
-    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
-    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false });
-    const list = [];
-    scene.traverse((o) => { if (o.isMesh && o.material && o.material.map && o.geometry.type === "PlaneGeometry" && o.position.y > 200 && o.parent && o.parent !== moon) list.push(o); });
-    const meshes = list.map((o, i) => { const m = new THREE.Mesh(o.geometry, mat); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); if (i % 2) m.scale.x *= -1; m.scale.multiplyScalar(2.1); m.position.y *= 0.85; m.renderOrder = o.renderOrder; m.visible = false; (o.parent || scene).add(m); return m; });
-    return { mat, meshes };
+  /* Bima Sakti: pita galaksi prosedural (shader) yang muncul saat langit gelap */
+  const milky = (() => {
+    const A = new THREE.Vector3(-0.55, 0.16, -0.82).normalize(), B = new THREE.Vector3(0.6, 0.72, -0.35).normalize();
+    const n = new THREE.Vector3().crossVectors(A, B).normalize();
+    const core = A.clone().multiplyScalar(0.25).add(B.clone().multiplyScalar(0.75)).normalize();
+    core.addScaledVector(n, -core.dot(n)).normalize();
+    const mat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: true, fog: false, side: THREE.BackSide, blending: THREE.AdditiveBlending,
+      uniforms: { uN: { value: n }, uC: { value: core }, uK: { value: 0 } },
+      vertexShader: "varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+      fragmentShader: `varying vec3 vD; uniform vec3 uN, uC; uniform float uK;
+        float h(vec3 p){ p = fract(p*0.3183099+.1); p*=17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+        float vn(vec3 x){ vec3 i=floor(x), f=fract(x); f=f*f*(3.0-2.0*f);
+          return mix(mix(mix(h(i),h(i+vec3(1,0,0)),f.x),mix(h(i+vec3(0,1,0)),h(i+vec3(1,1,0)),f.x),f.y),
+                     mix(mix(h(i+vec3(0,0,1)),h(i+vec3(1,0,1)),f.x),mix(h(i+vec3(0,1,1)),h(i+vec3(1,1,1)),f.x),f.y),f.z); }
+        float fbm(vec3 p){ float s=0.0, a=0.5; for(int i=0;i<6;i++){ s+=a*vn(p); p=p*2.07+vec3(1.7,9.2,3.1); a*=0.5; } return s; }
+        void main(){
+          vec3 d = normalize(vD);
+          float up = smoothstep(0.02, 0.16, d.y);
+          float lat = dot(d, uN);
+          float along = max(0.0, dot(d, uC));
+          float width = 0.17 + 0.05 * (1.0 - along);
+          float band = exp(-pow(lat / width, 2.0));
+          float haze = exp(-pow(lat / (width * 2.6), 2.0));
+          float cl = fbm(d * 7.0), cl2 = fbm(d * 19.0 + 4.0);
+          float dust = smoothstep(0.52, 0.72, fbm(d * 11.0 + vec3(lat * 6.0, 0.0, 0.0)));
+          float coreB = pow(along, 5.0);
+          float lum = band * (0.35 + 0.9 * cl) * (0.55 + 1.4 * coreB) + haze * 0.12 * cl2;
+          lum *= (1.0 - 0.78 * dust * band);
+          vec3 warm = vec3(1.0, 0.82, 0.62), cool = vec3(0.55, 0.66, 1.0);
+          vec3 col = mix(cool, warm, clamp(coreB * 1.6 + 0.15, 0.0, 1.0)) * lum;
+          // bintang halus yang lebih rapat di pita
+          float st = step(0.9965 - 0.01 * band, h(floor(d * 900.0)));
+          col += vec3(0.9, 0.95, 1.0) * st * (0.5 + 0.9 * h(floor(d * 900.0) + 3.0)) * (0.35 + band);
+          gl_FragColor = vec4(col * 0.62 * uK * up, 1.0);
+        }`,
+    });
+    const m = new THREE.Mesh(new THREE.SphereGeometry(1290, 48, 32), mat);
+    m.frustumCulled = false; m.renderOrder = 0; m.visible = false; scene.add(m);
+    return m;
   })();
 
   const tint = { cloud: [], mount: [], sky: null, hemi: null };
@@ -324,9 +335,9 @@ function boot() {
     stars.material.opacity = Math.max(0, (dark - 0.15) / 0.85) * 0.95;
     moon.userData.disc.material.opacity = Math.max(0, (dark - 0.35) / 0.65); moon.userData.halo.material.opacity = Math.max(0, (dark - 0.3) / 0.7);
     moon.visible = dark > 0.36; stars.visible = dark > 0.16;
-    const nc = Math.max(0, Math.min(1, (dark - 0.3) / 0.5));
-    tint.cloud.forEach((m) => { m.color.setRGB(1, 1, 1).lerp(new THREE.Color("#262d4a"), dark * 0.85); m.opacity = 0.92 * (1 - nc); });
-    nightClouds.mat.opacity = nc * 0.96; nightClouds.meshes.forEach((m) => (m.visible = nc > 0.01));
+    const nc = Math.max(0, Math.min(1, (dark - 0.05) / 0.35));
+    tint.cloud.forEach((m) => { m.color.setRGB(1, 1, 1).lerp(new THREE.Color("#262d4a"), dark * 0.85); m.opacity = 0.92 * (1 - nc); m.visible = nc < 0.99; });
+    const mk = Math.max(0, (dark - 0.45) / 0.55); milky.material.uniforms.uK.value = mk * mk; milky.visible = mk > 0.01;
     tint.mount.forEach((m) => m.color.copy(dayMount).lerp(nightMount, dark));
     const lamp = T.cur.lamp;
     pend.forEach((l) => (l.intensity = lamp * 1.05));

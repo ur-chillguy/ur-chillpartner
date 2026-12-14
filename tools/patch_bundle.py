@@ -130,6 +130,11 @@ s = re.sub(
 sub("smoothstep(1.,.45,uv.y)","(1.-smoothstep(.45,1.,uv.y))")
 print("smoothstep terbalik diperbaiki:", glsl_fix+1)
 
+# 5b. Glitch hitam: nilai HDR tak berhingga/NaN (disk matahari di Sky, half-float) menyebar lewat bloom jadi blok hitam
+sub("gl_FragColor = vec4( retColor, 1.0 );", "retColor = any(isnan(retColor)) || any(isinf(retColor)) ? vec3(0.0) : retColor; gl_FragColor = vec4( min(retColor, vec3(24.0)), 1.0 );")
+sub("vec4 texel = texture2D( tDiffuse, vUv );\n\n\t\t\tfloat v = luminance( texel.xyz );",
+    "vec4 texel = texture2D( tDiffuse, vUv );\n\n\t\t\tif ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 );\n\t\t\ttexel.rgb = min( texel.rgb, vec3( 32.0 ) );\n\n\t\t\tfloat v = luminance( texel.xyz );")
+
 # 6. Snippet jam di awal bundle ---------------------------------------------------------------
 tod = (root / "tools" / "tod-head.js").read_text()
 s = tod + "\n" + s

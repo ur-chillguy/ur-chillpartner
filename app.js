@@ -3914,6 +3914,9 @@ void main() {
 
 			vec4 texel = texture2D( tDiffuse, vUv );
 
+			if ( any( isnan( texel ) ) || any( isinf( texel ) ) ) texel = vec4( 0.0 );
+			texel.rgb = min( texel.rgb, vec3( 32.0 ) );
+
 			float v = luminance( texel.xyz );
 
 			vec4 outputColor = vec4( defaultColor.rgb, defaultOpacity );
@@ -4187,7 +4190,7 @@ void main() {
 
 			vec3 retColor = pow( texColor, vec3( 1.0 / ( 1.2 + ( 1.2 * vSunfade ) ) ) );
 
-			gl_FragColor = vec4( retColor, 1.0 );
+			retColor = any(isnan(retColor)) || any(isinf(retColor)) ? vec3(0.0) : retColor; gl_FragColor = vec4( min(retColor, vec3(24.0)), 1.0 );
 
 			#include <tonemapping_fragment>
 			#include <colorspace_fragment>
