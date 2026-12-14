@@ -25,123 +25,95 @@ function boot() {
   }
 
   function buildJuke() {
-    const W = 0.62, D = 0.44;
-    const wood = new THREE.MeshStandardMaterial({ color: "#7a4528", roughness: 0.5, envMapIntensity: 1.4 });
-    const woodDark = new THREE.MeshStandardMaterial({ color: "#3d2417", roughness: 0.55, envMapIntensity: 1.2 });
-    const chrome = new THREE.MeshStandardMaterial({ color: "#eeeae0", metalness: 1, roughness: 0.16, envMapIntensity: 5 });
-    const add = (m, x, y, z) => { m.position.set(x, y, z); juke.add(m); return m; };
+    const W = 0.74, D = 0.42, H = 0.6;
+    const wood = new THREE.MeshStandardMaterial({ color: "#6b4a35", roughness: 0.55, envMapIntensity: 1.2 });
+    const walnut = new THREE.MeshStandardMaterial({ color: "#4a2f20", roughness: 0.42, envMapIntensity: 1.5 });
+    const brass = new THREE.MeshStandardMaterial({ color: "#d1a24a", metalness: 1, roughness: 0.25, envMapIntensity: 4 });
+    const steel = new THREE.MeshStandardMaterial({ color: "#d9d9d6", metalness: 1, roughness: 0.2, envMapIntensity: 4 });
+    const add = (m, x, y, z, p = juke) => { m.position.set(x, y, z); p.add(m); return m; };
+    const box = (w, h, d, mat) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
 
-    // kabinet bawah
-    add(new THREE.Mesh(new THREE.BoxGeometry(W, 0.46, D), wood), 0, 0.23, 0);
-    // grille speaker di depan kabinet
-    const grille = canvasTex(256, 220, (g, w, h) => {
-      g.fillStyle = "#24160f"; g.fillRect(0, 0, w, h);
-      g.strokeStyle = "rgba(255,200,140,.16)"; g.lineWidth = 1;
-      for (let y = 0; y < h; y += 5) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
-      for (let x = 0; x < w; x += 5) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); }
-      g.fillStyle = "#d9d4c8"; g.fillRect(0, h * 0.30, w, 6); g.fillRect(0, h * 0.68, w, 6);
-    });
-    add(new THREE.Mesh(new THREE.PlaneGeometry(W - 0.08, 0.3), new THREE.MeshStandardMaterial({ map: grille, roughness: 0.8 })), 0, 0.22, D / 2 + 0.002);
-    // kaki krom + bingkai bawah
-    add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.035, D + 0.02), chrome), 0, 0.02, 0);
-
-    // dek kontrol
-    add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.01, 0.13, D + 0.03), woodDark), 0, 0.525, 0.005);
-    add(new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.012, D + 0.04), chrome), 0, 0.597, 0.005);
-    // tombol
-    const btnColors = ["#e8523a", "#f2a516", "#2fbf71", "#4aa3d8", "#e8523a", "#f2a516", "#2fbf71", "#4aa3d8"];
-    btnColors.forEach((c, i) => {
-      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.017, 0.012, 20),
-        new THREE.MeshStandardMaterial({ color: c, roughness: 0.3, emissive: c, emissiveIntensity: 0.25 }));
-      b.rotation.x = Math.PI / 2; b.position.set(-0.2 + i * 0.057, 0.5, D / 2 + 0.024); juke.add(b);
-    });
-    // VU meter (bar equalizer)
-    parts.bars = [];
-    for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.05, 0.006),
-        new THREE.MeshBasicMaterial({ color: i < 6 ? "#3dff8f" : i < 8 ? "#ffd24a" : "#ff5a3d" }));
-      m.position.set(-0.16 + i * 0.04, 0.565, D / 2 + 0.02); m.userData.i = i; juke.add(m); parts.bars.push(m);
+    // lemari rendah dengan kaki
+    add(box(W, H - 0.08, D, wood), 0, 0.08 + (H - 0.08) / 2, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.012, 0.09, 10), walnut);
+      l.position.set(sx * (W / 2 - 0.05), 0.045, sz * (D / 2 - 0.05)); juke.add(l);
     }
-
-    // badan atas melengkung
-    const sh = new THREE.Shape(), bodyH = 0.3, r = W / 2;
-    sh.moveTo(-r, 0); sh.lineTo(r, 0); sh.lineTo(r, bodyH); sh.absarc(0, bodyH, r, 0, Math.PI, false); sh.lineTo(-r, 0);
-    const eg = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: true, bevelThickness: 0.012, bevelSize: 0.012, bevelSegments: 3, curveSegments: 40 });
-    eg.translate(0, 0, -D / 2);
-    add(new THREE.Mesh(eg, wood), 0, 0.6, 0);
-
-    // kaca belakang-menyala (kanvas, berbentuk lengkung)
-    const gw = W - 0.09, gh = bodyH + r - 0.045;
-    const glowTex = canvasTex(540, 640, (g, w, h) => {
-      g.clearRect(0, 0, w, h);
-      const R = w / 2;
-      g.save(); g.beginPath(); g.moveTo(0, h); g.lineTo(0, R); g.arc(R, R, R, Math.PI, 0); g.lineTo(w, h); g.closePath(); g.clip();
-      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#ffd36b"); gr.addColorStop(.5, "#ff8a3d"); gr.addColorStop(1, "#d8392b");
-      g.fillStyle = gr; g.fillRect(0, 0, w, h);
-      const cols = ["#2fbf71", "#4aa3d8", "#f2e2b0", "#e8523a"];
-      for (let i = 0; i < 6; i++) { g.fillStyle = cols[i % 4]; g.globalAlpha = .42; g.fillRect(14 + i * 14, 0, 7, h); g.fillRect(w - 21 - i * 14, 0, 7, h); }
-      g.globalAlpha = 1;
-      g.fillStyle = "rgba(60,20,10,.55)"; g.beginPath(); g.arc(R, R + 20, R - 70, 0, Math.PI * 2); g.fill();
-      g.fillStyle = "rgba(25,10,6,.55)"; g.fillRect(70, R + R * .78, w - 140, h);
-      g.fillStyle = "#fff2cf"; g.font = "700 44px 'Bricolage Grotesque',system-ui,sans-serif"; g.textAlign = "center"; g.fillText("ucp. hi-fi", R, h - 38);
-      g.restore();
-    });
-    parts.glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, alphaTest: .5, toneMapped: false });
-    add(new THREE.Mesh(new THREE.PlaneGeometry(gw, gh), parts.glowMat), 0, 0.6 + gh / 2 + 0.005, D / 2 + 0.013);
-
-    // piringan hitam yang berputar
-    const grooves = canvasTex(256, 256, (g, w, h) => {
-      g.fillStyle = "#0e0e10"; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill();
-      for (let r2 = 30; r2 < 124; r2 += 3) { g.strokeStyle = `rgba(255,255,255,${.04 + (r2 % 9 ? 0 : .05)})`; g.beginPath(); g.arc(128, 128, r2, 0, 7); g.stroke(); }
-      g.fillStyle = "#e8523a"; g.beginPath(); g.arc(128, 128, 34, 0, 7); g.fill();
-      g.fillStyle = "#f6e9c9"; g.beginPath(); g.arc(128, 128, 5, 0, 7); g.fill();
-      g.strokeStyle = "rgba(255,255,255,.28)"; g.lineWidth = 3; g.beginPath(); g.arc(128, 128, 100, 0.4, 1.3); g.stroke();
-    });
-    const rec = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.006, 56),
-      [new THREE.MeshStandardMaterial({ color: "#111", roughness: .35 }), new THREE.MeshStandardMaterial({ map: grooves, roughness: .35, metalness: .3 }), new THREE.MeshStandardMaterial({ color: "#111" })]);
-    const recGroup = new THREE.Group(); recGroup.add(rec);
-    recGroup.rotation.x = Math.PI / 2; recGroup.position.set(0, 0.6 + bodyH + 0.015, D / 2 + 0.03);
-    juke.add(recGroup); parts.rec = rec;
-    // lengan jarum
-    const arm = new THREE.Group();
-    const armBar = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.16, 0.008), chrome); armBar.position.y = -0.08; arm.add(armBar);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.012), chrome); head.position.y = -0.168; arm.add(head);
-    arm.position.set(0.2, 0.6 + bodyH + 0.1, D / 2 + 0.045); arm.rotation.z = 0.35; juke.add(arm); parts.arm = arm;
-
-    // neon lengkung + tabung samping
-    const hot = new THREE.MeshBasicMaterial({ color: "#ff6a2a", toneMapped: false });
-    const teal = new THREE.MeshBasicMaterial({ color: "#2ff0c0", toneMapped: false });
-    parts.neon = [hot, teal];
-    const arc1 = new THREE.Mesh(new THREE.TorusGeometry(r - 0.012, 0.011, 10, 64, Math.PI), hot);
-    arc1.position.set(0, 0.6 + bodyH, D / 2 + 0.024); juke.add(arc1);
-    const arc2 = new THREE.Mesh(new THREE.TorusGeometry(r - 0.05, 0.007, 10, 64, Math.PI), teal);
-    arc2.position.set(0, 0.6 + bodyH, D / 2 + 0.02); juke.add(arc2);
+    // dua pintu + gagang kuningan
     for (const sx of [-1, 1]) {
-      const t1 = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, bodyH, 10), hot); t1.position.set(sx * (r - 0.012), 0.6 + bodyH / 2, D / 2 + 0.024); juke.add(t1);
-      const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.007, bodyH, 10), teal); t2.position.set(sx * (r - 0.05), 0.6 + bodyH / 2, D / 2 + 0.02); juke.add(t2);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.46 + 0.02, 0.018), chrome); trim.position.set(sx * (W / 2 + 0.002), 0.23, D / 2 - 0.004); juke.add(trim);
+      add(box(W / 2 - 0.05, H - 0.2, 0.012, walnut), sx * (W / 4), 0.08 + (H - 0.08) / 2, D / 2 + 0.003);
+      const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.07, 10), brass);
+      hd.position.set(sx * 0.035, 0.34, D / 2 + 0.03); juke.add(hd);
     }
-    // mahkota krom
-    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.03, 0.12), chrome); crown.position.set(0, 0.6 + bodyH + r + 0.012, 0); juke.add(crown);
+    add(box(W + 0.03, 0.025, D + 0.03, walnut), 0, H + 0.0125, 0);   // papan atas
+
+    // plinth pemutar
+    const top = H + 0.025, pw = 0.58, pd = 0.36, ph = 0.06;
+    add(box(pw, ph, pd, walnut), 0, top + ph / 2, 0);
+    const py = top + ph;
+    // platter + piringan hitam
+    const px = -0.07, pz = 0.0;
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.152, 0.152, 0.012, 56), steel), px, py + 0.006, pz);
+    const labelTex = canvasTex(256, 256, (g) => {
+      g.fillStyle = "#101012"; g.beginPath(); g.arc(128, 128, 128, 0, 7); g.fill();
+      for (let r = 52; r < 124; r += 2.4) { g.strokeStyle = `rgba(255,255,255,${.035 + (Math.round(r) % 7 ? 0 : .05)})`; g.beginPath(); g.arc(128, 128, r, 0, 7); g.stroke(); }
+      g.fillStyle = "#3a8fc2"; g.beginPath(); g.arc(128, 128, 48, 0, 7); g.fill();
+      g.fillStyle = "#e9f4fb"; g.font = "700 15px sans-serif"; g.textAlign = "center"; g.fillText("ucp. records", 128, 112); g.font = "11px sans-serif"; g.fillText("SIDE A · 33⅓ RPM", 128, 150);
+      g.fillStyle = "#222"; g.beginPath(); g.arc(128, 128, 5, 0, 7); g.fill();
+      g.strokeStyle = "rgba(255,255,255,.22)"; g.lineWidth = 4; g.beginPath(); g.arc(128, 128, 96, 3.8, 4.7); g.stroke();
+    });
+    const rec = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.004, 64),
+      [new THREE.MeshStandardMaterial({ color: "#0f0f10", roughness: 0.3 }), new THREE.MeshStandardMaterial({ map: labelTex, roughness: 0.28, metalness: 0.25 }), new THREE.MeshStandardMaterial({ color: "#0f0f10" })]);
+    const recG = new THREE.Group(); recG.add(rec); recG.position.set(px, py + 0.014, pz); juke.add(recG); parts.rec = rec;
+    // spindle
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.003, 0.003, 0.018, 8), steel), px, py + 0.022, pz);
+
+    // tonearm
+    const arm = new THREE.Group(); arm.position.set(0.2, py + 0.05, -0.1);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.03, 0.05, 20), steel), 0, -0.025, 0, arm);
+    const bar = box(0.007, 0.007, 0.25, steel); bar.position.set(0, 0.005, 0.12); arm.add(bar);
+    const cw = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.03, 14), new THREE.MeshStandardMaterial({ color: "#222", roughness: .5 })); cw.rotation.x = Math.PI / 2; cw.position.set(0, 0.005, -0.04); arm.add(cw);
+    const hd = box(0.02, 0.01, 0.032, new THREE.MeshStandardMaterial({ color: "#c33a2e", roughness: .4 })); hd.position.set(0, 0.0, 0.26); arm.add(hd);
+    juke.add(arm); parts.arm = arm;
+
+    // knob kuningan + tombol
+    for (let i = 0; i < 2; i++) { const k = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.014, 18), brass); k.position.set(0.2 + i * 0.05, py + 0.007, 0.14); juke.add(k); }
+    parts.led = new THREE.Mesh(new THREE.SphereGeometry(0.005, 8, 8), new THREE.MeshBasicMaterial({ color: "#ff4a2a", toneMapped: false })); parts.led.position.set(0.12, py + 0.004, 0.15); juke.add(parts.led);
+
+    // tutup akrilik transparan, terbuka
+    const glass = new THREE.MeshStandardMaterial({ color: "#dff3ff", transparent: true, opacity: 0.2, roughness: 0.05, metalness: 0, envMapIntensity: 3, depthWrite: false, side: THREE.DoubleSide });
+    const lid = new THREE.Group(); lid.position.set(0, py + 0.002, -pd / 2 + 0.012);
+    const lw = pw - 0.02, ld = pd - 0.02, lh = 0.075;
+    add(new THREE.Mesh(new THREE.PlaneGeometry(lw, ld), glass), 0, lh, ld / 2, lid).rotation.x = -Math.PI / 2;
+    add(new THREE.Mesh(new THREE.PlaneGeometry(lw, lh), glass), 0, lh / 2, ld, lid);
+    for (const sx of [-1, 1]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(ld, lh), glass); s.rotation.y = Math.PI / 2; s.position.set(sx * lw / 2, lh / 2, ld / 2); lid.add(s); }
+    const frame = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(lw, lh, ld)), new THREE.LineBasicMaterial({ color: "#ffffff", transparent: true, opacity: 0.55 }));
+    frame.position.set(0, lh / 2, ld / 2); lid.add(frame);
+    lid.rotation.x = -1.78; juke.add(lid);
+
+    // beberapa sampul piringan bersandar di sisi kiri lemari
+    const cols = ["#d9573a", "#2f6f8f", "#e6b64a", "#3d3d46"];
+    cols.forEach((c, i) => { const s = box(0.012, 0.3, 0.3, new THREE.MeshStandardMaterial({ color: c, roughness: .7 })); s.position.set(-W / 2 - 0.05 - i * 0.016, 0.15 + 0.0, 0.02); s.rotation.z = -0.12 - i * 0.015; juke.add(s); });
 
     juke.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+    glass.opacity = 0.2; lid.traverse((o) => { o.castShadow = false; });
     juke.position.set(JX, FLOOR, JZ);
-    juke.rotation.y = -Math.PI / 2;           // punggung ke dinding kanan, depan menghadap ruangan
+    juke.rotation.y = -Math.PI / 2;
     scene.add(juke);
 
-    parts.glow = new THREE.PointLight("#ff7a2e", 0, 3.2, 2);
-    parts.glow.position.set(JX - 0.5, FLOOR + 1.0, JZ); scene.add(parts.glow);
+    parts.glow = new THREE.PointLight("#ffb065", 0, 2.8, 2);
+    parts.glow.position.set(JX - 0.35, FLOOR + 0.95, JZ); scene.add(parts.glow);
   }
 
   /* daftar sebagai hotspot "musik" */
   function registerJuke() {
-    U.di("musik", juke, 1.32, null);
+    U.di("musik", juke, 0.95, null);
     // tombol label bernomor 8 di atas jukebox + menu kiri + tombol keyboard 8
     const spots = $("#spots");
     if (spots && !spots.querySelector('[data-key="musik"]')) {
       const b = document.createElement("button");
-      b.className = "spot"; b.dataset.key = "musik"; b.type = "button"; b.setAttribute("aria-label", "Nyalakan jukebox");
-      b.innerHTML = '<span class="n">8</span><span class="l">Jukebox</span>';
+      b.className = "spot"; b.dataset.key = "musik"; b.type = "button"; b.setAttribute("aria-label", "Putar piringan hitam");
+      b.innerHTML = '<span class="n">8</span><span class="l">Piringan</span>';
       b.addEventListener("click", () => window.ucpMusicClick());
       spots.appendChild(b);
     }
@@ -149,42 +121,30 @@ function boot() {
     if (menu && !menu.querySelector('[data-key="musik"]')) {
       const b = document.createElement("button");
       b.type = "button"; b.dataset.key = "musik"; b.setAttribute("aria-current", "false");
-      b.innerHTML = "<b>[8]</b> Jukebox";
+      b.innerHTML = "<b>[8]</b> Piringan";
       b.addEventListener("click", () => window.ucpMusicClick());
       menu.appendChild(b);
     }
-    try { U.hu.push(["musik", "Jukebox"]); } catch (e) {}
+    try { U.hu.push(["musik", "Piringan"]); } catch (e) {}
   }
 
   window.ucpMusicClick = () => {
     if (!U.inPanel) {
       const mob = U.camera.aspect < 1;
-      U.fly(new THREE.Vector3(mob ? 1.4 : 0.95, mob ? 0.5 : 0.22, mob ? 1.2 : -0.1),
-            new THREE.Vector3(JX - 0.1, 0.12, JZ), mob ? 52 : 38, 1.4);
+      U.fly(new THREE.Vector3(mob ? 1.2 : 0.75, mob ? 0.75 : 0.62, mob ? 1.0 : 0.15),
+            new THREE.Vector3(JX - 0.1, 0.08, JZ), mob ? 52 : 40, 1.4);
     }
     U.music();
   };
 
-  const clock = new THREE.Clock();
-  let barsV = new Array(9).fill(0), hue = 0;
   function jukeTick(dt, t) {
     const on = U.musicOn && !paused();
-    if (on) parts.rec.parent.rotation.z = 0, parts.rec.rotation.y -= dt * 3.4;
-    parts.arm.rotation.z += ((on ? 0.12 : 0.42) - parts.arm.rotation.z) * Math.min(1, dt * 4);
-    for (const b of parts.bars) {
-      const i = b.userData.i;
-      const target = on ? 0.2 + 0.8 * Math.abs(Math.sin(t * (5.2 + i * 1.3) + i * 1.7) * Math.sin(t * 2.1 + i)) : 0.06;
-      barsV[i] += (target - barsV[i]) * Math.min(1, dt * 12);
-      const h = 0.01 + barsV[i] * 0.075; b.scale.y = h / 0.05; b.position.y = 0.543 + h / 2;
-    }
-    const pulse = on ? 0.5 + 0.5 * Math.sin(t * Math.PI * 2 * 1.4) : 0;
-    hue = (hue + dt * (on ? 0.12 : 0)) % 1;
-    parts.neon[0].color.setHSL(on ? (0.03 + hue * 0.1) % 1 : 0.04, 1, 0.55);
-    parts.neon[1].color.setHSL(on ? 0.46 + Math.sin(t) * 0.06 : 0.46, 1, 0.55);
-    const lampN = T.cur.lamp;
-    parts.glow.intensity = 0.25 + lampN * 0.7 + pulse * 0.6;
-    const k = 0.78 + lampN * 0.5 + pulse * 0.22;
-    parts.glowMat.color.setRGB(k, k, k);
+    if (on) parts.rec.rotation.y -= dt * 3.5;
+    // jarum: ke piringan saat musik nyala, kembali ke sandaran saat mati
+    parts.arm.rotation.y += ((on ? -0.72 : 0.0) - parts.arm.rotation.y) * Math.min(1, dt * 3);
+    parts.led.material.color.set(on ? "#4dff8a" : "#ff4a2a");
+    const lampN = T.cur.lamp, pulse = on ? 0.5 + 0.5 * Math.sin(t * 2.6) : 0;
+    parts.glow.intensity = 0.15 + lampN * 0.7 + pulse * 0.25;
   }
 
   /* ---------------------------------------------------------- siang / malam ---- */
