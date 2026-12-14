@@ -1,0 +1,3 @@
+{ "name": "ucp-extras", "private": true, "type": "module",
+  "scripts": { "build": "esbuild extras.js --bundle --minify --format=iife --outfile=../extras.js" },
+  "dependencies": { "three": "0.170.0" }, "devDependencies": { "esbuild": "^0.24.0" } }
