@@ -112,8 +112,8 @@ function boot() {
     const spots = $("#spots");
     if (spots && !spots.querySelector('[data-key="musik"]')) {
       const b = document.createElement("button");
-      b.className = "spot"; b.dataset.key = "musik"; b.type = "button"; b.setAttribute("aria-label", "Putar piringan hitam");
-      b.innerHTML = '<span class="n">8</span><span class="l">Piringan</span>';
+      b.className = "spot"; b.dataset.key = "musik"; b.type = "button"; b.setAttribute("aria-label", "Pemutar Musik");
+      b.innerHTML = '<span class="n">8</span><span class="l">Pemutar Musik</span>';
       b.addEventListener("click", () => window.ucpMusicClick());
       spots.appendChild(b);
     }
@@ -121,11 +121,11 @@ function boot() {
     if (menu && !menu.querySelector('[data-key="musik"]')) {
       const b = document.createElement("button");
       b.type = "button"; b.dataset.key = "musik"; b.setAttribute("aria-current", "false");
-      b.innerHTML = "<b>[8]</b> Piringan";
+      b.innerHTML = "<b>[8]</b> Pemutar Musik";
       b.addEventListener("click", () => window.ucpMusicClick());
       menu.appendChild(b);
     }
-    try { U.hu.push(["musik", "Piringan"]); } catch (e) {}
+    try { U.hu.push(["musik", "Pemutar Musik"]); } catch (e) {}
   }
 
   window.ucpMusicClick = () => {
@@ -183,14 +183,86 @@ function boot() {
   const pend = [[0, 1.12, -0.35], [-1.1, 1.3, 0.2], [1.2, 1.35, -0.6]].map(([x, y, z]) => {
     const l = new THREE.PointLight("#ffb457", 0, 4.5, 2); l.position.set(x, y, z); scene.add(l); return l;
   });
-  const strings = [];
-  {
-    const fz = (window.__ucpFence && window.__ucpFence.z) || -4.25, fy = ((window.__ucpFence && window.__ucpFence.y) || 0.235) + 0.07;
-    const mat = new THREE.MeshBasicMaterial({ color: "#ffcf80", toneMapped: false });
-    const geo = new THREE.SphereGeometry(0.022, 10, 8);
-    for (let x = -3.6; x <= 3.601; x += 0.3) { const m = new THREE.Mesh(geo, mat); m.position.set(x, fy - 0.03 * Math.abs(Math.sin((x + 3.6) / 0.3 * 0.5)), fz + 0.1); scene.add(m); strings.push(m); }
-    strings.mat = mat;
-  }
+  /* lampu gantung di area pantai (bukan di teras): tiang bambu + kabel + bohlam */
+  const beachLights = (() => {
+    const g = new THREE.Group(); scene.add(g);
+    const sandY = (z) => -1.25 - THREE.MathUtils.clamp((-3.8 - z) / 9.5, 0, 1) * 0.53;
+    const poleMat = new THREE.MeshStandardMaterial({ color: "#b58a56", roughness: 0.85 });
+    const cableMat = new THREE.MeshBasicMaterial({ color: "#15110e" });
+    const sockMat = new THREE.MeshStandardMaterial({ color: "#16130f", roughness: 0.6 });
+    const bulbMat = new THREE.MeshBasicMaterial({ color: "#ffd9a0", toneMapped: false });
+    const bulbs = [];
+    const strands = [
+      { h: 2.35, sag: 0.45, pts: [[-6.5, -6.8], [-2.2, -7.2], [2.2, -7.2], [6.5, -6.8]] },
+      { h: 2.55, sag: 0.5, pts: [[-8, -9.6], [-3, -10], [3, -10], [8, -9.6]] },
+      { h: 2.45, sag: 0.45, pts: [[-6.5, -6.8], [-8, -9.6]] },
+      { h: 2.45, sag: 0.45, pts: [[6.5, -6.8], [8, -9.6]] },
+    ];
+    const poleDone = new Set();
+    for (const s of strands) {
+      const tops = s.pts.map(([x, z]) => new THREE.Vector3(x, sandY(z) + s.h, z));
+      s.pts.forEach(([x, z], i) => {
+        const k = x + "," + z; if (poleDone.has(k)) return; poleDone.add(k);
+        const hh = s.h + 0.35, p = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.045, hh, 8), poleMat);
+        p.position.set(x, sandY(z) - 0.15 + hh / 2, z); g.add(p);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), poleMat); cap.position.set(x, sandY(z) + s.h + 0.2, z); g.add(cap);
+      });
+      for (let i = 0; i < tops.length - 1; i++) {
+        const A = tops[i], B = tops[i + 1], len = A.distanceTo(B), pts = [];
+        for (let k = 0; k <= 28; k++) { const u = k / 28, v = A.clone().lerp(B, u); v.y -= s.sag * 4 * u * (1 - u); pts.push(v); }
+        g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.007, 5, false), cableMat));
+        const n = Math.max(3, Math.round(len / 0.5));
+        for (let k = 1; k < n; k++) { const u = k / n, v = A.clone().lerp(B, u); v.y -= s.sag * 4 * u * (1 - u); bulbs.push(v); }
+      }
+    }
+    const N = bulbs.length, m4 = new THREE.Matrix4();
+    const socks = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.014, 0.018, 0.05, 8), sockMat, N);
+    const glass = new THREE.InstancedMesh(new THREE.SphereGeometry(0.034, 12, 10), bulbMat, N);
+    const hp = new Float32Array(N * 3);
+    bulbs.forEach((v, i) => {
+      m4.makeTranslation(v.x, v.y - 0.035, v.z); socks.setMatrixAt(i, m4);
+      m4.makeScale(1, 1.35, 1).setPosition(v.x, v.y - 0.1, v.z); glass.setMatrixAt(i, m4);
+      hp.set([v.x, v.y - 0.1, v.z], i * 3);
+    });
+    g.add(socks, glass);
+    const hg = new THREE.BufferGeometry(); hg.setAttribute("position", new THREE.BufferAttribute(hp, 3));
+    const halo = new THREE.Points(hg, new THREE.PointsMaterial({
+      size: 1.1, sizeAttenuation: true, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, color: "#ffb55e",
+      map: canvasTex(64, 64, (c) => { const r = c.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, "rgba(255,255,255,1)"); r.addColorStop(.18, "rgba(255,225,170,.75)"); r.addColorStop(.5, "rgba(255,170,80,.18)"); r.addColorStop(1, "rgba(255,150,60,0)"); c.fillStyle = r; c.fillRect(0, 0, 64, 64); }) }));
+    halo.frustumCulled = false; g.add(halo);
+    return { bulbMat, halo };
+  })();
+
+  /* awan malam: tekstur prosedural dengan tepi tegas + sisi terkena cahaya bulan */
+  const nightClouds = (() => {
+    const W = 1024, H = 420;
+    const rnd = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = x - xi, yf = y - yi, u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+      const a = rnd(xi, yi), b = rnd(xi + 1, yi), c = rnd(xi, yi + 1), d = rnd(xi + 1, yi + 1); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    const fbm = (x, y) => { let s = 0, a = 0.5, f = 1; for (let o = 0; o < 6; o++) { s += a * vn(x * f + o * 17.3, y * f + o * 5.1); a *= 0.5; f *= 2.03; } return s; };
+    const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+    const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const g = cv.getContext("2d"), img = g.createImageData(W, H);
+    const dark = [13, 18, 40], lite = [152, 168, 214];
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const nx = x / W, ny = y / H, ex = (nx - 0.5) / 0.48, ey = (ny - 0.56) / 0.34;
+      const env = Math.max(0, 1 - (ex * ex + ey * ey)), sx = 3.4, sy = 8.5;
+      const d = fbm(nx * sx, ny * sy) * 0.55 + fbm(nx * sx * 2.7 + 9, ny * sy * 2.2) * 0.45;
+      const dens = d * Math.pow(env, 0.65) * 1.5;
+      const al = ss(0.36, 0.47, dens);
+      const dl = fbm((nx + 0.010) * sx, (ny - 0.028) * sy) * 0.55 + fbm((nx + 0.010) * sx * 2.7 + 9, (ny - 0.028) * sy * 2.2) * 0.45;
+      let lit = Math.min(1, Math.max(0, 0.17 + (d - dl) * 15)); lit = lit * lit * (3 - 2 * lit);
+      lit = Math.min(1, lit * 0.85 + (1 - ss(0.4, 0.6, dens)) * 0.22);   // tepi menyala tipis (silver lining)
+      const i = (y * W + x) * 4;
+      img.data[i] = dark[0] + (lite[0] - dark[0]) * lit; img.data[i + 1] = dark[1] + (lite[1] - dark[1]) * lit; img.data[i + 2] = dark[2] + (lite[2] - dark[2]) * lit; img.data[i + 3] = al * 255;
+    }
+    g.putImageData(img, 0, 0);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
+    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const list = [];
+    scene.traverse((o) => { if (o.isMesh && o.material && o.material.map && o.geometry.type === "PlaneGeometry" && o.position.y > 200 && o.parent && o.parent !== moon) list.push(o); });
+    const meshes = list.map((o, i) => { const m = new THREE.Mesh(o.geometry, mat); m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale); if (i % 2) m.scale.x *= -1; m.scale.multiplyScalar(2.1); m.position.y *= 0.85; m.renderOrder = o.renderOrder; m.visible = false; (o.parent || scene).add(m); return m; });
+    return { mat, meshes };
+  })();
 
   const tint = { cloud: [], mount: [], sky: null, hemi: null };
   scene.traverse((o) => {
@@ -198,7 +270,7 @@ function boot() {
     if (o.isMesh && o.material) {
       const mt = o.material;
       if (mt.uniforms && mt.uniforms.sunPosition && mt.uniforms.rayleigh) tint.sky = mt;
-      else if (mt.map && mt.map.image && /cloud\.png/.test(mt.map.image.src || "")) tint.cloud.push(mt);
+      else if (mt.map && o.geometry.type === "PlaneGeometry" && o.position.y > 200 && !tint.cloud.includes(mt)) tint.cloud.push(mt);
       else if (mt.color && mt.color.getHexString && mt.color.getHexString() === "7f9a8f") tint.mount.push(mt);
     }
   });
@@ -252,12 +324,15 @@ function boot() {
     stars.material.opacity = Math.max(0, (dark - 0.15) / 0.85) * 0.95;
     moon.userData.disc.material.opacity = Math.max(0, (dark - 0.35) / 0.65); moon.userData.halo.material.opacity = Math.max(0, (dark - 0.3) / 0.7);
     moon.visible = dark > 0.36; stars.visible = dark > 0.16;
-    tint.cloud.forEach((m) => { m.color.setRGB(1, 1, 1).lerp(new THREE.Color("#262d4a"), dark * 0.85); m.opacity = 0.92 - dark * 0.45; });
+    const nc = Math.max(0, Math.min(1, (dark - 0.3) / 0.5));
+    tint.cloud.forEach((m) => { m.color.setRGB(1, 1, 1).lerp(new THREE.Color("#262d4a"), dark * 0.85); m.opacity = 0.92 * (1 - nc); });
+    nightClouds.mat.opacity = nc * 0.96; nightClouds.meshes.forEach((m) => (m.visible = nc > 0.01));
     tint.mount.forEach((m) => m.color.copy(dayMount).lerp(nightMount, dark));
     const lamp = T.cur.lamp;
     pend.forEach((l) => (l.intensity = lamp * 1.05));
     fills.forEach((f) => { f.l.intensity = f.i * (1 - dark * 0.88); f.l.color.copy(f.c).lerp(MOONC, dark * 0.8); });
-    strings.mat.color.setRGB(1, 0.8, 0.5).multiplyScalar(0.12 + lamp * 1.3);
+    beachLights.bulbMat.color.setRGB(1, 0.85, 0.62).multiplyScalar(0.22 + lamp * 1.1);
+    beachLights.halo.material.opacity = Math.min(0.95, lamp * 0.95);
     if (k >= 1) anim = null;
   }
 
